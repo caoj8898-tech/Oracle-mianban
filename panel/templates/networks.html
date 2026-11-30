@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}网络管理{% endblock %}
+{% block content %}
+<h1>网络管理</h1>
+<p class="sub">一键自动建网：自动复用或创建 VCN、公网子网和 NSG（放行 22 / 80 / 443），子网 OCID 自动回填到租户。</p>
+<div class="card">
+  <form method="post">
+    <label>选择租户</label>
+    <select name="tenancy">{% for t in tenancies %}<option value="{{ t.name }}">{{ t.name }}（{{ t.region }}）</option>{% endfor %}</select>
+    <p><button class="btn primary" type="submit">一键自动建网</button></p>
+  </form>
+  <p class="sub">创建内容：VCN oci-panel-vcn（10.0.0.0/16，含互联网网关与默认路由）→ 子网 oci-panel-subnet（10.0.0.0/24，公网）→ NSG oci-panel-nsg（入站放行 22/80/443）。已存在同名资源会直接复用，不会重复创建。</p>
+</div>
+{% if tenancies %}
+<div class="card">
+  <h2 style="margin-top:0">各租户当前子网</h2>
+  <table>
+    <tr><th>租户</th><th>区域</th><th>子网 OCID</th></tr>
+    {% for t in tenancies %}<tr><td>{{ t.name }}</td><td>{{ t.region }}</td><td class="mono">{{ t.subnetOcid or '未设置' }}</td></tr>{% endfor %}
+  </table>
+</div>
+{% endif %}
+{% endblock %}

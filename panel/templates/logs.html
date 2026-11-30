@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}运维中心{% endblock %}
+{% block content %}
+<h1>运维中心</h1>
+<p class="sub">所有操作与每次创建结果都会自动记录在这里。</p>
+<p>
+  <a class="btn {% if not level %}primary{% endif %}" href="{{ url_for('logs') }}">全部</a>
+  <a class="btn {% if level=='info' %}primary{% endif %}" href="{{ url_for('logs', level='info') }}">信息</a>
+  <a class="btn {% if level=='success' %}primary{% endif %}" href="{{ url_for('logs', level='success') }}">成功</a>
+  <a class="btn {% if level=='warn' %}primary{% endif %}" href="{{ url_for('logs', level='warn') }}">提醒</a>
+  <a class="btn {% if level=='error' %}primary{% endif %}" href="{{ url_for('logs', level='error') }}">错误</a>
+  <form style="display:inline;float:right" method="post" onsubmit="return confirm('确定清空全部日志吗？')"><input type="hidden" name="action" value="clear"><button class="btn danger" type="submit">清空日志</button></form>
+</p>
+<div class="card">
+{% if logs %}
+<table>
+  <tr><th>时间</th><th>级别</th><th>内容</th></tr>
+  {% for e in logs %}<tr><td style="white-space:nowrap">{{ e.time }}</td><td><span class="tag {% if e.level=='error' %}err{% elif e.level=='warn' %}warn{% elif e.level=='success' %}ok{% else %}muted{% endif %}">{{ e.level }}</span></td><td>{{ e.message }}</td></tr>{% endfor %}
+</table>
+{% else %}<p class="sub">暂无日志。</p>{% endif %}
+</div>
+{% endblock %}

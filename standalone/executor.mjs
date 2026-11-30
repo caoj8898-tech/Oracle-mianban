@@ -6,6 +6,10 @@
 // panel's built-in executor. Every attempt is appended to logs.jsonl
 // and progress is kept in state.json next to this file.
 //
+// 抢机行为仿 java_oci_manage 的公开文档：重试间隔在任务的延迟区间
+// （秒）内随机取；容量不足自动换可用区；配额不足直接停（重试也没用）；
+// 支持用现有启动盘开机、公网 IP 开关。试用期强开 ARM 等高危功能没有移植。
+//
 // Usage:
 //   cp config.example.json config.json   # fill in YOUR values locally
 //   node executor.mjs                    # or: docker compose up -d
@@ -72,7 +76,22 @@ async function ociFetch(tenancy, method, service, path, bodyObj) {
 }
 
 const isCapacity = (code, message, status) =>
-  status === 429 || /out of host capacity|toomanyrequests|too many requests|limitexceeded|limit exceeded|capacity/i.test(`${code} ${message}`);
+  status === 429 || /out of host capacity|toomanyrequests|too many requests|capacity/i.test(`${code} ${message}`);
+
+// 配额不足不是缺货：重试也没用，直接停掉并说清楚（仿 java_oci_manage 的区分）。
+const isQuota = (code, message) =>
+  /limitexceeded|limit exceeded|quota|超出限额|配额/i.test(`${code} ${message}`);
+
+// 重试间隔：仿 java_oci_manage，取任务的延迟区间（秒）内随机值；
+// 老任务只有 retryIntervalMin（分钟）时沿用它。
+function nextDelayMs(task) {
+  const min = Number(task.minDelaySec ?? 0);
+  const max = Number(task.maxDelaySec ?? 0);
+  if (min > 0 && max >= min) {
+    return (min + Math.random() * (max - min)) * 1000;
+  }
+  return (task.retryIntervalMin ?? 5) * 60_000;
+}
 
 async function attempt(config, state, task) {
   const key = task.id ?? task.name;
@@ -83,7 +102,7 @@ async function attempt(config, state, task) {
   const done = (level, msg, status) => {
     st.lastMessage = msg;
     if (status) st.status = status;
-    st.nextAttemptAt = st.status === "running" ? Date.now() + (task.retryIntervalMin ?? 5) * 60_000 : 0;
+    st.nextAttemptAt = st.status === "running" ? Date.now() + nextDelayMs(task) : 0;
     if (task.maxRetries > 0 && st.attempts >= task.maxRetries && st.status === "running") st.status = "failed";
     log(level, `任务「${task.name}」第 ${st.attempts} 次尝试：${msg}`);
   };
@@ -104,8 +123,11 @@ async function attempt(config, state, task) {
       if (preferred) ads = [preferred, ...ads.filter((a) => a !== preferred)];
       if (ads.length === 0) return done("error", `获取可用性域失败：HTTP ${r.status}（request-id: ${r.requestId}）`);
     }
+    // 启动盘开机（仿 java_oci_manage）：填了 bootVolumeOcid 就用现有启动盘
+    // 直接开机，不查镜像；数量固定 1 台，且实例只能开在盘所在的可用区。
+    const bootVolumeId = (task.bootVolumeOcid ?? "").trim();
     let imageId = task.imageOcid || (task.osImage?.startsWith("ocid1.image.") ? task.osImage : "");
-    if (!imageId) {
+    if (!bootVolumeId && !imageId) {
       const qs = new URLSearchParams({ compartmentId, shape: task.shape, sortBy: "TIMECREATED", sortOrder: "DESC", limit: "100" });
       const r = await ociFetch(tenancy, "GET", "iaas", `/20160918/images?${qs.toString()}`);
       if (r.status !== 200 || !Array.isArray(r.json)) return done("error", `查询镜像失败：HTTP ${r.status}（request-id: ${r.requestId}）`);
@@ -149,14 +171,17 @@ async function attempt(config, state, task) {
     }
     let lastMsg = "";
     for (const ad of ads) {
+      const sourceDetails = bootVolumeId
+        ? { sourceType: "bootVolume", bootVolumeId }
+        : { sourceType: "image", imageId, bootVolumeSizeInGBs: task.bootVolumeGb ?? 50 };
       const payload = {
         availabilityDomain: ad,
         compartmentId,
         shape: task.shape,
         displayName: task.name,
         shapeConfig: { ocpus: task.ocpus ?? 1, memoryInGBs: task.memoryGb ?? 1 },
-        sourceDetails: { sourceType: "image", imageId, bootVolumeSizeInGBs: task.bootVolumeGb ?? 50 },
-        createVnicDetails: { subnetId, assignPublicIp: true },
+        sourceDetails,
+        createVnicDetails: { subnetId, assignPublicIp: task.assignPublicIp !== false },
         metadata,
       };
       const r = await ociFetch(callTenancy, "POST", "iaas", "/20160918/instances", payload);
@@ -167,6 +192,9 @@ async function attempt(config, state, task) {
       const code = r.json?.code ?? `HTTP ${r.status}`;
       const message = r.json?.message ?? r.text.slice(0, 200);
       const msg = `${code}：${message}（HTTP ${r.status}，request-id: ${r.requestId}）`;
+      if (isQuota(code, message)) {
+        return done("error", `配额不足，重试也没用，请检查配额（ARM 核心/内存/硬盘）— ${msg}`, "failed");
+      }
       if (isCapacity(code, message, r.status)) {
         lastMsg = msg;
         if (ads.length > 1) log("warn", `任务「${task.name}」可用区 ${ad} 容量不足，自动换区重试 — ${msg}`);
@@ -200,4 +228,8 @@ async function tick() {
 
 log("info", "OCI 抢机执行器已启动，每分钟检查一次到期任务");
 await tick();
+if (process.argv.includes("--once")) {
+  // 独立面板「立即抢一次」用：跑完一轮就退出，不常驻。
+  process.exit(0);
+}
 setInterval(() => { void tick(); }, TICK_MS);

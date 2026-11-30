@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>登录 · R-Cloud-SSH</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<div class="auth-wrap">
+  <div class="auth-card">
+    <h1><span class="brand-name">R · Cloud · SSH</span></h1>
+    <p class="auth-sub">Oracle 帐户实例管理 · 独立面板</p>
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for category, message in messages %}<div class="flash {{ category }}">{{ message }}</div>{% endfor %}
+    {% endwith %}
+    <form method="post">
+      <label>用户名</label>
+      <input name="username" value="admin" readonly>
+      <label>密码</label>
+      <input type="password" name="password" placeholder="面板登录密码" autofocus required>
+      <button class="btn primary" type="submit">登录 →</button>
+    </form>
+    <p class="auth-sub">多账号管理 · 智能终端</p>
+  </div>
+</div>
+</body>
+</html>

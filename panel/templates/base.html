@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Oracle 面板{% endblock %} · R-Cloud-SSH</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<div class="shell">
+  <aside class="sidebar">
+    <div class="brand"><span class="brand-logo">R</span><span class="brand-name">R-Cloud-SSH</span></div>
+    <nav>
+      <a href="{{ url_for('dashboard') }}" class="{% if request.path == '/dashboard' %}active{% endif %}"><span class="ico">▦</span> 概览</a>
+      <a href="{{ url_for('task_new') }}" class="{% if request.path == '/tasks/new' %}active{% endif %}"><span class="ico">＋</span> 创建实例</a>
+      <a href="{{ url_for('tasks') }}" class="{% if request.path == '/tasks' %}active{% endif %}"><span class="ico">✓</span> 开机任务</a>
+      <a href="{{ url_for('instances') }}" class="{% if request.path == '/instances' %}active{% endif %}"><span class="ico">▣</span> 实例管理</a>
+      <a href="{{ url_for('tenancies') }}" class="{% if request.path == '/tenancies' %}active{% endif %}"><span class="ico">👥</span> 租户管理</a>
+      <a href="{{ url_for('networks') }}" class="{% if request.path == '/networks' %}active{% endif %}"><span class="ico">🌐</span> 网络管理</a>
+      <a href="{{ url_for('logs') }}" class="{% if request.path == '/logs' %}active{% endif %}"><span class="ico">≡</span> 运维中心</a>
+      <a href="{{ url_for('settings') }}" class="{% if request.path == '/settings' %}active{% endif %}"><span class="ico">⚙</span> 系统设置</a>
+    </nav>
+    <div class="side-foot">独立面板 · 不依赖 Muse<br>数据来自 standalone/config.json</div>
+  </aside>
+  <div class="main">
+    <header class="topbar">
+      <div class="cloud-tabs">
+        <span class="tab active">Oracle Cloud</span>
+        <span class="tab disabled" title="仅 Oracle 可用">Azure</span>
+        <span class="tab disabled" title="仅 Oracle 可用">SolusVM</span>
+      </div>
+      <div class="top-right">
+        <a class="btn ghost" href="{{ url_for('dashboard') }}">刷新</a>
+        <a class="btn ghost" href="{{ url_for('logout') }}">退出</a>
+      </div>
+    </header>
+    <main class="content">
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% for category, message in messages %}
+          <div class="flash {{ category }}">{{ message }}</div>
+        {% endfor %}
+      {% endwith %}
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+</div>
+</body>
+</html>

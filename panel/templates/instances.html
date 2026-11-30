@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}实例管理{% endblock %}
+{% block content %}
+<h1>实例管理</h1>
+<p class="sub">从 OCI 同步来的实例记录。启动 / 停止 / 重启 / 终止直接操作云端实例；换 IP 不重启实例。</p>
+<div class="card">
+  <form method="post">
+    <label>选择租户同步该区域的实例</label>
+    <select name="tenancy">{% for t in tenancies %}<option value="{{ t.name }}">{{ t.name }}（{{ t.region }}）</option>{% endfor %}</select>
+    <p><button class="btn primary" type="submit">同步实例</button></p>
+  </form>
+</div>
+<div class="card">
+{% if instances %}
+<table>
+  <tr><th>名字</th><th>区域</th><th>机型</th><th>状态</th><th>操作</th></tr>
+  {% for i in instances %}
+  <tr>
+    <td>{{ i.name }}<br><span class="mono">{{ i.id }}</span></td>
+    <td>{{ i.region }}</td><td>{{ i.shape }}</td>
+    <td><span class="tag {% if i.state=='RUNNING' %}ok{% elif i.state=='TERMINATED' %}err{% else %}warn{% endif %}">{{ i.state }}</span></td>
+    <td style="white-space:nowrap">
+      {% for a in ['START','STOP','RESET','TERMINATE'] %}
+      <form style="display:inline" method="post" action="{{ url_for('instance_action', instance_id=i.id) }}">
+        <input type="hidden" name="tenancy" value="{{ i.tenancyName }}"><input type="hidden" name="region" value="{{ i.region }}">
+        <input type="hidden" name="action" value="{{ a }}">
+        <button class="btn ghost" type="submit" {% if a=='TERMINATE' %}onclick="return confirm('确定终止实例「{{ i.name }}」吗？此操作不可恢复。')"{% endif %}>{{ {'START':'启动','STOP':'停止','RESET':'重启','TERMINATE':'终止'}[a] }}</button>
+      </form>
+      {% endfor %}
+      <form style="display:inline" method="post" action="{{ url_for('instance_action', instance_id=i.id) }}">
+        <input type="hidden" name="tenancy" value="{{ i.tenancyName }}"><input type="hidden" name="region" value="{{ i.region }}">
+        <input type="hidden" name="action" value="CHANGE_IP">
+        <button class="btn ghost" type="submit">换 IP</button>
+      </form>
+    </td>
+  </tr>
+  {% endfor %}
+</table>
+{% else %}<p class="sub">还没有同步到实例。先在租户里点「扫描全部区域」，或在上面按租户同步。</p>{% endif %}
+</div>
+{% endblock %}

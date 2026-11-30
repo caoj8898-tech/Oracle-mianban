@@ -29,6 +29,24 @@
    所有操作和创建结果在 **运维中心** 看日志，可按级别筛选。
    默认区域、机型、重试间隔、自动同步等在 **系统设置** 集中管理。
 
+## 独立面板（Flask 版，不依赖 Muse）
+
+仓库里除了 Muse 面板，还有一套**完全独立的面板**（`panel/`），界面仿
+java_oci_manage（R-Bot）：左侧导航、登录页、创建实例分块表单、快捷开机
+预设。装在自己服务器上，浏览器直接打开就能用，不用进 Muse。
+Muse 里的旧面板已被本独立面板取代（VPS 上用）。
+
+```bash
+git clone https://github.com/caoj8898-tech/Oracle-mianban.git
+cd Oracle-mianban
+bash panel/install.sh        # 一键安装并启动，默认端口 5887
+```
+
+装完打开 `http://你的服务器IP:5887/`，首次设置一次面板登录密码，
+再在「租户管理」里填 OCI 凭据即可。详细说明见 `panel/README.md`。
+独立面板与抢机执行器共用同一份 `standalone/config.json`：
+面板里建的任务，执行器自动接着抢。
+
 ## 部署：不用看长说明，一条命令
 
 仓库里除了面板源码，还带了一个**脱离面板独立运行**的抢机执行器
@@ -80,8 +98,15 @@ node standalone/executor.mjs
 
 ```
 .
-├── client/            # 面板前端（React）
-├── server/            # 面板服务端（动作 + OCI 签名调用 + 执行器逻辑）
+├── panel/             # 独立面板（Flask，不依赖 Muse，VPS 上用）
+│   ├── app.py              # 面板后端（登录/租户/任务/实例/网络/日志/设置）
+│   ├── templates/          # 页面（R-Bot 式左侧导航 + 创建实例分块表单）
+│   ├── static/style.css
+│   ├── requirements.txt    # Flask + OCI SDK
+│   ├── install.sh          # 一键安装（venv + 依赖 + systemd）
+│   └── oracle-panel.service
+├── client/            # Muse 面板前端（React，仅 Muse 内运行，已被 panel/ 取代）
+├── server/            # Muse 面板服务端（动作 + OCI 签名调用 + 执行器逻辑）
 ├── drizzle/           # 数据库迁移
 ├── standalone/        # 脱离面板独立运行的抢机执行器
 │   ├── executor.mjs        # VPS 版（Node.js 20+，零依赖）

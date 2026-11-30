@@ -1,0 +1,15 @@
+[Unit]
+Description=Oracle-mianban standalone panel (Flask)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/oracle-mianban/panel
+ExecStart=/opt/oracle-mianban/panel/venv/bin/python /opt/oracle-mianban/panel/app.py
+Environment=PORT=5887
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

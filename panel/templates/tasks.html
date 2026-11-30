@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}开机任务{% endblock %}
+{% block content %}
+<h1>开机任务</h1>
+<p class="sub">建好任务后执行器每分钟自动抢机，容量不足自动换可用区、按间隔重试，成功自动生成实例记录。</p>
+<p><a class="btn primary" href="{{ url_for('task_new') }}">新建任务</a></p>
+<div class="card">
+{% if rows %}
+<table>
+  <tr><th>任务</th><th>租户 / 区域</th><th>规格</th><th>尝试</th><th>状态</th><th>最后结果</th><th>操作</th></tr>
+  {% for row in rows %}
+  {% set t = row.task %}{% set st = row.state %}
+  <tr>
+    <td>{{ t.name }}</td>
+    <td>{{ t.tenancyName }}<br><span class="mono">{{ t.region }}</span></td>
+    <td>{{ t.shape }}<br>{{ t.ocpus }}C / {{ t.memoryGb }}G · {{ t.osImage }}</td>
+    <td>{{ st.attempts or 0 }} 次</td>
+    <td><span class="tag {% if st.status=='success' %}ok{% elif st.status=='failed' %}err{% elif st.status=='running' %}warn{% else %}muted{% endif %}">{{ st.status or 'running' }}</span></td>
+    <td class="mono">{{ st.lastMessage or '—' }}</td>
+    <td style="white-space:nowrap">
+      <form style="display:inline" method="post" action="{{ url_for('task_run_once', task_id=t.id) }}"><button class="btn ghost" type="submit">立即抢一次</button></form>
+      <form style="display:inline" method="post" action="{{ url_for('task_delete', task_id=t.id) }}" onsubmit="return confirm('确定删除任务「{{ t.name }}」吗？')"><button class="btn danger ghost" type="submit">删除</button></form>
+    </td>
+  </tr>
+  {% endfor %}
+</table>
+{% else %}<p class="sub">还没有任务，点「新建任务」创建一个。</p>{% endif %}
+</div>
+{% endblock %}

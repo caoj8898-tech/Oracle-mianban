@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}租户管理{% endblock %}
+{% block content %}
+<h1>租户管理</h1>
+<p class="sub">一个面板可以加多个 Oracle 账号。API 私钥只保存在服务器 config.json（权限 600），列表里不显示明文。</p>
+<div class="card">
+  <h2 style="margin-top:0">添加 / 修改租户</h2>
+  <form method="post">
+    <input type="hidden" name="action" value="save">
+    <div class="form-row">
+      <div><label>租户名字</label><input name="name" placeholder="如：主账号-新加坡" required></div>
+      <div><label>区域</label><select name="region">{% for r in regions %}<option value="{{ r }}">{{ r }}</option>{% endfor %}</select></div>
+      <div><label>User OCID</label><input name="userOcid" placeholder="ocid1.user.oc1.."></div>
+      <div><label>Tenancy OCID</label><input name="tenancyOcid" placeholder="ocid1.tenancy.oc1.."></div>
+      <div><label>API 密钥指纹</label><input name="fingerprint" placeholder="aa:bb:cc:.."></div>
+      <div><label>Compartment OCID（留空用租户根）</label><input name="compartmentOcid"></div>
+      <div><label>可用区（留空自动）</label><input name="availabilityDomain" placeholder="如：xxxx-1-AD-1"></div>
+      <div><label>子网 OCID（可由网络管理自动回填）</label><input name="subnetOcid" placeholder="ocid1.subnet.oc1.."></div>
+    </div>
+    <label>SSH 公钥</label>
+    <input name="sshPublicKey" placeholder="ssh-ed25519 AAAA...">
+    <label>API 私钥 PEM（修改时留空则保持原值）</label>
+    <textarea name="privateKeyPem" rows="4" placeholder="-----BEGIN PRIVATE KEY-----"></textarea>
+    <p><button class="btn primary" type="submit">保存租户</button></p>
+  </form>
+</div>
+<div class="card">
+  <h2 style="margin-top:0">导入 OCI 配置文件</h2>
+  <form method="post" action="{{ url_for('import_tenancy') }}">
+    <label>租户名字</label><input name="name" placeholder="留空用配置文件里的 tenancy">
+    <label>OCI 配置文件内容（[DEFAULT] 段的 user / tenancy / fingerprint / region）</label>
+    <textarea name="configText" rows="5" placeholder="user=ocid1.user.oc1..&#10;tenancy=ocid1.tenancy.oc1..&#10;fingerprint=aa:bb:..&#10;region=ap-singapore-1"></textarea>
+    <label>API 私钥 PEM</label>
+    <textarea name="privateKeyPem" rows="4" placeholder="-----BEGIN PRIVATE KEY-----"></textarea>
+    <p><button class="btn" type="submit">导入租户</button></p>
+  </form>
+</div>
+<div class="card">
+  <h2 style="margin-top:0">已有租户</h2>
+  {% if tenancies %}
+  <table>
+    <tr><th>名字</th><th>区域</th><th>私钥</th><th>子网</th><th>操作</th></tr>
+    {% for t in tenancies %}
+    <tr>
+      <td>{{ t.name }}</td><td>{{ t.region }}</td>
+      <td>{% if t.hasPrivateKey %}<span class="tag ok">已设置</span>{% else %}<span class="tag err">未填</span>{% endif %}</td>
+      <td class="mono">{{ t.subnetOcid or '—' }}</td>
+      <td style="white-space:nowrap">
+        <form style="display:inline" method="post" action="{{ url_for('check_tenancy', name=t.name) }}"><button class="btn ghost" type="submit">检测连接</button></form>
+        <form style="display:inline" method="post" action="{{ url_for('scan_all_regions', name=t.name) }}"><button class="btn ghost" type="submit">扫描全部区域</button></form>
+        <form style="display:inline" method="post" onsubmit="return confirm('确定删除租户「{{ t.name }}」吗？相关任务也会一起删。')"><input type="hidden" name="action" value="delete"><input type="hidden" name="name" value="{{ t.name }}"><button class="btn danger ghost" type="submit">删除</button></form>
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% else %}<p class="sub">还没有租户，先在上面添加。</p>{% endif %}
+</div>
+{% endblock %}

@@ -12,6 +12,11 @@ app.db-*
 standalone/config.json
 standalone/state.json
 standalone/logs.jsonl
+panel/panel.conf
+panel/settings.json
+panel/instances.json
+panel/executor-once.log
+panel/venv/
 *.pem
 *.key
 

@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}概览{% endblock %}
+{% block content %}
+<h1>运行总览</h1>
+<p class="sub">统计来自本地任务与同步记录，不代表云端状态实时核实。</p>
+<div style="margin-bottom:16px">
+  <a class="btn" href="{{ url_for('dashboard') }}">刷新</a>
+  <a class="btn primary" href="{{ url_for('task_new') }}">新建任务</a>
+</div>
+<div class="grid4">
+  <div class="stat"><div class="label">租户</div><div class="num">{{ tenancies|length }}</div><a class="link" href="{{ url_for('tenancies') }}">租户管理 ↗</a></div>
+  <div class="stat"><div class="label">运行实例</div><div class="num">{{ instances|length }}</div><a class="link" href="{{ url_for('instances') }}">已同步的实例记录 ↗</a></div>
+  <div class="stat"><div class="label">运行任务</div><div class="num">{{ running_tasks }}</div><a class="link" href="{{ url_for('tasks') }}">开机任务 ↗</a></div>
+  <div class="stat"><div class="label">创建成功</div><div class="num">{{ success }}</div><a class="link" href="{{ url_for('logs') }}">累计成功次数 ↗</a></div>
+</div>
+<div class="card">
+  <h2 style="margin-top:0">运行日志趋势 <span style="float:right;color:#9ca3af;font-size:13px">近 30 分钟</span></h2>
+  {% set mx = buckets|max if buckets|max > 0 else 1 %}
+  <div class="bar">{% for b in buckets %}<i style="height:{{ (b * 80 / mx)|int + 4 }}px" title="{{ b }} 条"></i>{% endfor %}</div>
+  <div class="bar-wrap"><span>30 分钟前</span><span>现在</span></div>
+  <p class="sub" style="margin-top:10px">{% if logs %}最近：{{ logs[0].message }}{% else %}近 30 分钟暂无日志{% endif %} <a style="float:right" href="{{ url_for('logs') }}">查看日志 →</a></p>
+</div>
+<div class="card">
+  <h2 style="margin-top:0">最新日志</h2>
+  {% if logs %}
+  <table>
+    <tr><th>时间</th><th>级别</th><th>内容</th></tr>
+    {% for e in logs %}<tr><td style="white-space:nowrap">{{ e.time }}</td><td><span class="tag {% if e.level=='error' %}err{% elif e.level=='warn' %}warn{% elif e.level=='success' %}ok{% else %}muted{% endif %}">{{ e.level }}</span></td><td>{{ e.message }}</td></tr>{% endfor %}
+  </table>
+  {% else %}<p class="sub">暂无日志。先去租户管理添加账号，再新建开机任务。</p>{% endif %}
+</div>
+{% endblock %}

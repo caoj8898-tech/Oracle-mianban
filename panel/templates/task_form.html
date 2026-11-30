@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% block title %}创建实例{% endblock %}
+{% block content %}
+<h1>创建实例</h1>
+<p class="sub">只填参数就行：提交后执行器自动抢机，容量不足自动换可用区重试。</p>
+<form method="post" id="taskForm" onsubmit="return confirm('核对一下再提交：\n任务：' + document.querySelector('[name=name]').value + '\n机型：' + document.getElementById('shapeSel').value + ' ' + document.getElementById('ocpus').value + 'C / ' + document.getElementById('memGb').value + 'G\n区域：' + document.getElementById('regionSel').value + '\n系统：' + document.getElementById('osImage').value + '\n登录：' + document.getElementById('loginType').value + '\n\n提交后执行器会自动抢机，不用守着页面。');">
+  <div class="card">
+    <h2 style="margin-top:0">快捷开机</h2>
+    <div id="presets">
+      {% for p in presets %}
+      <span class="preset" data-shape="{{ p.shape }}" data-ocpus="{{ p.ocpus }}" data-mem="{{ p.memoryGb }}" data-os="{{ p.osImage }}" data-disk="{{ p.bootVolumeGb }}"><b>{{ p.name }}</b><span>{{ p.label }}</span></span>
+      {% endfor %}
+    </div>
+  </div>
+  <div class="card">
+    <h2 style="margin-top:0">基础配置</h2>
+    <div class="form-row">
+      <div><label>任务名</label><input name="name" placeholder="如：新加坡 ARM 4C24G" required></div>
+      <div><label>租户</label><select name="tenancyName" id="tenancySel">{% for t in tenancies %}<option value="{{ t.name }}">{{ t.name }}（{{ t.region }}）</option>{% endfor %}</select></div>
+      <div><label>区域</label><select name="region" id="regionSel">{% for r in regions %}<option value="{{ r }}" {% if r == settings.defaultRegion %}selected{% endif %}>{{ r }}</option>{% endfor %}</select></div>
+      <div><label>机型 Shape</label><select name="shape" id="shapeSel"><option>VM.Standard.A1.Flex</option><option>VM.Standard.E4.Flex</option><option>VM.Standard.E3.Flex</option><option>VM.Standard.E2.1.Micro</option></select></div>
+      <div><label>OCPU（1–80）</label><input name="ocpus" id="ocpus" type="number" min="1" max="80" value="4"></div>
+      <div><label>内存（GB）</label><input name="memoryGb" id="memGb" type="number" min="1" max="512" value="24"></div>
+    </div>
+  </div>
+  <div class="card">
+    <h2 style="margin-top:0">系统配置</h2>
+    <div class="form-row">
+      <div><label>镜像</label><select name="imageOcid" id="imageSel"><option value="">自动选该机型最新 Ubuntu 镜像</option></select>
+      <div style="margin-top:6px"><button type="button" class="btn ghost" id="loadImages">获取镜像列表</button> <span id="imgMsg" style="color:#6b7280;font-size:13px"></span></div></div>
+      <div><label>系统（镜像留空时用这个匹配）</label><input name="osImage" id="osImage" value="Ubuntu 24.04"></div>
+      <div><label>硬盘大小（GB）</label><input name="bootVolumeGb" type="number" min="50" value="50"></div>
+      <div><label>启动盘 OCID（留空用镜像全新安装；填了就用现有启动盘开机，数量固定 1 台）</label><input name="bootVolumeOcid" placeholder="ocid1.bootvolume.oc1.."></div>
+    </div>
+  </div>
+  <div class="card">
+    <h2 style="margin-top:0">网络与安全</h2>
+    <label class="switch"><input type="checkbox" name="assignPublicIp" checked style="width:auto"> 公网 IP（关掉就只有内网 IP）</label>
+    <label class="switch"><input type="checkbox" checked disabled style="width:auto"> IPv6</label>
+    <label class="switch"><input type="checkbox" checked disabled style="width:auto"> 传输加密</label>
+    <div class="form-row">
+      <div><label>登录方式</label><select name="loginType" id="loginType"><option value="key">密钥登录（用租户 SSH 公钥）</option><option value="password">密码登录（cloud-init 自动设置 opc/ubuntu 密码）</option></select></div>
+      <div id="pwField" style="display:none"><label>SSH 密码</label><input name="sshPassword" type="password" placeholder="抢到后 cloud-init 自动设置"></div>
+      <div><label>子网 OCID（留空用租户的）</label><input name="subnetOcid" placeholder="ocid1.subnet.oc1.."></div>
+      <div><label>可用区（留空自动遍历）</label><input name="availabilityDomain" placeholder="如：xxxx-1-AD-1"></div>
+    </div>
+  </div>
+  <div class="card">
+    <h2 style="margin-top:0">高级选项</h2>
+    <div class="form-row">
+      <div><label>最小延迟（秒）</label><input name="minDelaySec" type="number" min="1" value="20"></div>
+      <div><label>最大延迟（秒）</label><input name="maxDelaySec" type="number" min="1" value="50"></div>
+      <div><label>最大重试次数（0 = 不限）</label><input name="maxRetries" type="number" min="0" value="0"></div>
+    </div>
+    <p class="sub">抢机重试间隔在最小～最大延迟之间随机取（仿 java_oci_manage）；配额不足会直接停，不会无限重试。</p>
+    <label>启动脚本（cloud-init user_data，留空不执行）</label>
+    <textarea rows="3" placeholder="开机后执行的 Shell 脚本（留空则不执行）" disabled></textarea>
+    <p style="margin-top:16px"><button class="btn primary" type="submit" style="padding:11px 32px">开始创建</button></p>
+  </div>
+</form>
+<script>
+document.querySelectorAll('.preset').forEach(function(el){
+  el.addEventListener('click', function(){
+    document.querySelectorAll('.preset').forEach(function(x){x.classList.remove('sel')});
+    el.classList.add('sel');
+    document.getElementById('shapeSel').value = el.dataset.shape;
+    document.getElementById('ocpus').value = el.dataset.ocpus;
+    document.getElementById('memGb').value = el.dataset.mem;
+    document.getElementById('osImage').value = el.dataset.os;
+  });
+});
+document.getElementById('loginType').addEventListener('change', function(){
+  document.getElementById('pwField').style.display = this.value === 'password' ? 'block' : 'none';
+});
+document.getElementById('loadImages').addEventListener('click', function(){
+  var tenancy = document.getElementById('tenancySel').value;
+  var shape = document.getElementById('shapeSel').value;
+  var msg = document.getElementById('imgMsg');
+  msg.textContent = '正在从 Oracle 拉取…';
+  fetch('/api/images?tenancy=' + encodeURIComponent(tenancy) + '&shape=' + encodeURIComponent(shape))
+    .then(function(r){ return r.json(); })
+    .then(function(d){
+      var sel = document.getElementById('imageSel');
+      sel.innerHTML = '<option value="">自动选该机型最新 Ubuntu 镜像</option>';
+      if(!d.ok){ msg.textContent = '拉取失败：' + d.error; return; }
+      d.images.forEach(function(im){
+        var o = document.createElement('option');
+        o.value = im.id; o.textContent = im.name + '（' + (im.os || '') + '）';
+        sel.appendChild(o);
+      });
+      msg.textContent = '已拉到 ' + d.images.length + ' 个镜像';
+    })
+    .catch(function(e){ msg.textContent = '拉取失败：' + e; });
+});
+</script>
+{% endblock %}

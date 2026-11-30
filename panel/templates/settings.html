@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}系统设置{% endblock %}
+{% block content %}
+<h1>系统设置</h1>
+<p class="sub">默认区域、机型、重试间隔、通知与自动同步都在这里集中管理。</p>
+<div class="card">
+  <form method="post">
+    <div class="form-row">
+      <div><label>默认区域</label><select name="defaultRegion">{% for r in regions %}<option value="{{ r }}" {% if r == settings.defaultRegion %}selected{% endif %}>{{ r }}</option>{% endfor %}</select></div>
+      <div><label>默认机型</label><select name="defaultShape"><option {% if settings.defaultShape=='VM.Standard.A1.Flex' %}selected{% endif %}>VM.Standard.A1.Flex</option><option {% if settings.defaultShape=='VM.Standard.E4.Flex' %}selected{% endif %}>VM.Standard.E4.Flex</option><option {% if settings.defaultShape=='VM.Standard.E3.Flex' %}selected{% endif %}>VM.Standard.E3.Flex</option></select></div>
+      <div><label>默认重试间隔（分钟）</label><input name="retryIntervalMin" type="number" min="1" value="{{ settings.retryIntervalMin }}"></div>
+    </div>
+    <label class="switch"><input type="checkbox" name="autoSyncEnabled" {% if settings.autoSyncEnabled %}checked{% endif %} style="width:auto"> 自动同步实例状态（每分钟）</label>
+    <label class="switch"><input type="checkbox" name="rotateAds" {% if settings.rotateAds %}checked{% endif %} style="width:auto"> 容量不足时自动换可用区重试</label>
+    <p><button class="btn primary" type="submit">保存设置</button></p>
+  </form>
+</div>
+<div class="card">
+  <h2 style="margin-top:0">部署与运行</h2>
+  <p>独立面板：<span class="mono">panel/app.py</span>（本页面就是它）<br>
+  抢机执行器：<span class="mono">standalone/executor.mjs</span>（每分钟按 config.json 抢机）<br>
+  配置文件：<span class="mono">standalone/config.json</span>（权限 600，不进仓库）<br>
+  面板端口：默认 5887，可用环境变量 <span class="mono">PORT</span> 改。</p>
+  <p class="sub">Muse 里的旧面板已被本独立面板取代（VPS 上用）。仓库地址：https://github.com/caoj8898-tech/Oracle-mianban</p>
+</div>
+{% endblock %}
