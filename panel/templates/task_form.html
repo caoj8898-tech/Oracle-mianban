@@ -36,8 +36,8 @@
   <div class="card">
     <h2 style="margin-top:0">网络与安全</h2>
     <label class="switch"><input type="checkbox" name="assignPublicIp" checked style="width:auto"> 公网 IP（关掉就只有内网 IP）</label>
-    <label class="switch"><input type="checkbox" checked disabled style="width:auto"> IPv6</label>
-    <label class="switch"><input type="checkbox" checked disabled style="width:auto"> 传输加密</label>
+    <label class="switch"><input type="checkbox" name="assignIpv6" checked style="width:auto"> IPv6（需要子网已开启 IPv6，否则开机失败）</label>
+    <label class="switch"><input type="checkbox" name="encryptInTransit" checked style="width:auto"> 传输加密（启动盘/数据盘的 PV 传输加密）</label>
     <div class="form-row">
       <div><label>登录方式</label><select name="loginType" id="loginType"><option value="key">密钥登录（用租户 SSH 公钥）</option><option value="password">密码登录（cloud-init 自动设置 opc/ubuntu 密码）</option></select></div>
       <div id="pwField" style="display:none"><label>SSH 密码</label><input name="sshPassword" type="password" placeholder="抢到后 cloud-init 自动设置"></div>

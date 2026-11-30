@@ -138,6 +138,12 @@ def save_conf(conf):
         pass
 
 
+# 启动时立即加载密钥：Flask 在 before_request 之前就打开 session，
+# 若密钥只在 before_request 里加载，进程启动后的首个登录/设置 POST
+# 会因 session 打开时无密钥而 500（实测）。
+load_conf()
+
+
 # 面板登录用户名：存在 panel.conf 的 panel_username 里，未设置时默认 "Boss J"
 # （老安装没有这个键，显示也自动变成 Boss J，不影响已设好的密码）。
 DEFAULT_PANEL_USERNAME = "Boss J"
@@ -617,6 +623,8 @@ def task_new():
             "compartmentOcid": request.form.get("compartmentOcid", "").strip(),
             "loginType": request.form.get("loginType", "key"),
             "assignPublicIp": request.form.get("assignPublicIp") == "on",
+            "assignIpv6": request.form.get("assignIpv6") == "on",
+            "encryptInTransit": request.form.get("encryptInTransit") == "on",
             "minDelaySec": int(request.form.get("minDelaySec") or 20),
             "maxDelaySec": int(request.form.get("maxDelaySec") or 50),
             "retryIntervalMin": int(request.form.get("retryIntervalMin") or settings["retryIntervalMin"]),
@@ -822,7 +830,8 @@ def ensure_network(tenancy):
     else:
         vcn = clients["network"].create_vcn(oci.core.models.CreateVcnDetails(
             compartment_id=comp, display_name="oci-panel-vcn",
-            cidr_block="10.0.0.0/16", dns_label="ocipanel")).data
+            cidr_block="10.0.0.0/16", dns_label="ocipanel",
+            is_ipv6_enabled=True)).data
         # 互联网网关 + 默认路由（否则公网子网不通外网）
         igw = clients["network"].create_internet_gateway(
             oci.core.models.CreateInternetGatewayDetails(
@@ -832,7 +841,9 @@ def ensure_network(tenancy):
             clients["network"].list_route_tables(
                 comp, vcn.id).data[0].id).data
         rules = list(rt.route_rules or []) + [oci.core.models.RouteRule(
-            destination="0.0.0.0/0", network_entity_id=igw.id)]
+            destination="0.0.0.0/0", network_entity_id=igw.id),
+            oci.core.models.RouteRule(
+            destination="::/0", network_entity_id=igw.id)]
         clients["network"].update_route_table(
             rt.id, oci.core.models.UpdateRouteTableDetails(route_rules=rules))
     subnets = oci.pagination.list_call_get_all_results(
@@ -841,11 +852,25 @@ def ensure_network(tenancy):
     if subnets:
         subnet = subnets[0]
     else:
+        # 新子网顺带开 IPv6：取 VCN 已分配的 IPv6 /56 里的第一个 /64。
+        # VCN 没开 IPv6（老 VCN）时算不出就跳过，子网照常只建 IPv4，
+        # 勾了 IPv6 的开机任务会在 OCI 那边报错、日志里明说，不会静默跳过。
+        ipv6_cidr = None
+        try:
+            import ipaddress
+            v6 = getattr(vcn, "ipv6_cidr_block", None)
+            if v6:
+                base = ipaddress.IPv6Network(v6, strict=False)
+                ipv6_cidr = str(ipaddress.IPv6Network((int(base.network_address), 64)))
+        except Exception:
+            ipv6_cidr = None
+        subnet_kwargs = dict(compartment_id=comp, vcn_id=vcn.id,
+                             display_name="oci-panel-subnet", cidr_block="10.0.0.0/24",
+                             dns_label="ocipanel", prohibit_public_ip_on_vnic=False)
+        if ipv6_cidr:
+            subnet_kwargs["ipv6_cidr_block"] = ipv6_cidr
         subnet = clients["network"].create_subnet(
-            oci.core.models.CreateSubnetDetails(
-                compartment_id=comp, vcn_id=vcn.id,
-                display_name="oci-panel-subnet", cidr_block="10.0.0.0/24",
-                dns_label="ocipanel", prohibit_public_ip_on_vnic=False)).data
+            oci.core.models.CreateSubnetDetails(**subnet_kwargs)).data
     nsgs = oci.pagination.list_call_get_all_results(
         clients["network"].list_network_security_groups, comp,
         vcn_id=vcn.id, display_name="oci-panel-nsg").data

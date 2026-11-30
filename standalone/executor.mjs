@@ -8,7 +8,7 @@
 //
 // 抢机行为仿 java_oci_manage 的公开文档：重试间隔在任务的延迟区间
 // （秒）内随机取；容量不足自动换可用区；配额不足直接停（重试也没用）；
-// 支持用现有启动盘开机、公网 IP 开关。试用期强开 ARM 等高危功能没有移植。
+// 支持用现有启动盘开机、公网 IP 开关、IPv6、传输加密。试用期强开 ARM 等高危功能没有移植。
 //
 // Usage:
 //   cp config.example.json config.json   # fill in YOUR values locally
@@ -181,7 +181,9 @@ async function attempt(config, state, task) {
         displayName: task.name,
         shapeConfig: { ocpus: task.ocpus ?? 1, memoryInGBs: task.memoryGb ?? 1 },
         sourceDetails,
-        createVnicDetails: { subnetId, assignPublicIp: task.assignPublicIp !== false },
+        createVnicDetails: { subnetId, assignPublicIp: task.assignPublicIp !== false, assignIpv6Ip: task.assignIpv6 !== false },
+        // 传输加密：OCI 字段是顶层 isPvEncryptionInTransitEnabled（launchOptions 里同名字段已废弃）。
+        isPvEncryptionInTransitEnabled: task.encryptInTransit !== false,
         metadata,
       };
       const r = await ociFetch(callTenancy, "POST", "iaas", "/20160918/instances", payload);
@@ -199,6 +201,12 @@ async function attempt(config, state, task) {
         lastMsg = msg;
         if (ads.length > 1) log("warn", `任务「${task.name}」可用区 ${ad} 容量不足，自动换区重试 — ${msg}`);
         continue;
+      }
+      // 4xx（除 429 限流外）是请求本身的问题：子网没开 IPv6、机型不支持
+      // 传输加密、参数非法等——同样的请求再试多少次都一样，直接停掉，
+      // 不要像缺货一样无限重试，只把可读报错留在日志里。
+      if (r.status >= 400 && r.status < 500) {
+        return done("error", `${msg}（参数/配置问题，重试也没用，请改任务配置后重建任务）`, "failed");
       }
       return done("error", msg);
     }
