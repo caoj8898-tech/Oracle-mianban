@@ -1,0 +1,19 @@
+name = "oracle-boot-executor"
+main = "worker.mjs"
+compatibility_date = "2024-11-01"
+
+# Wake the executor every minute; each task's own retryIntervalMin
+# decides whether it is due.
+[triggers]
+crons = ["* * * * *"]
+
+# Optional but recommended: attempt counters / next-attempt times.
+# Create with:  wrangler kv namespace create STATE
+# then uncomment and fill in the id.
+# [[kv_namespaces]]
+# binding = "STATE"
+# id = "替换为你的KV命名空间ID"
+
+# Config is NOT stored here. Set it as a secret after deploy:
+#   wrangler secret put CONFIG_JSON
+# and paste the JSON (same shape as ../config.example.json).

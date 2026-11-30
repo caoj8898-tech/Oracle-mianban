@@ -1,0 +1,1 @@
+{"description":"Standalone OCI auto boot-task executor (zero dependencies, Node.js 20+)","engines":{"node":">=20"},"name":"oracle-boot-executor","private":true,"scripts":{"start":"node executor.mjs"},"type":"module","version":"1.0.0"}

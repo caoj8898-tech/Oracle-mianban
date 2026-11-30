@@ -1,0 +1,22 @@
+# 依赖与构建产物
+node_modules/
+client/dist/
+client/dist-cvm/
+server/dist/
+.space-build/
+
+# 本地数据与密钥 —— 绝不提交
+app.db
+app.db-*
+.env
+standalone/config.json
+standalone/state.json
+standalone/logs.jsonl
+*.pem
+*.key
+
+# 系统与编辑器
+.DS_Store
+.audits/
+audits/
+.harness/

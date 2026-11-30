@@ -1,0 +1,15 @@
+[Unit]
+Description=Oracle Boot Task Executor (standalone)
+After=network.target
+
+[Service]
+Type=simple
+# 改成你把仓库克隆到的实际路径
+WorkingDirectory=/opt/Oracle-mianban/standalone
+ExecStart=/usr/bin/node /opt/Oracle-mianban/standalone/executor.mjs
+Restart=always
+RestartSec=10
+# config.json / state.json / logs.jsonl 都在 WorkingDirectory 下
+
+[Install]
+WantedBy=multi-user.target

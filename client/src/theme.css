@@ -1,0 +1,138 @@
+@import "tailwindcss";
+@import "tailwindcss-safe-area";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+@theme {
+  --text-xs: 12px;
+  --text-xs--line-height: 16px;
+  --text-sm: 14px;
+  --text-sm--line-height: 20px;
+  --text-base: 16px;
+  --text-base--line-height: 24px;
+  --text-lg: 18px;
+  --text-lg--line-height: 28px;
+  --text-xl: 20px;
+  --text-xl--line-height: 28px;
+  --text-2xl: 24px;
+  --text-2xl--line-height: 32px;
+  --text-3xl: 30px;
+  --text-3xl--line-height: 36px;
+  --text-4xl: 36px;
+  --text-4xl--line-height: 40px;
+  --text-5xl: 48px;
+  --text-5xl--line-height: 52px;
+}
+
+:root {
+  color-scheme: light;
+  --bg: #ece8f8;
+  --bg-grad:
+    radial-gradient(120% 60% at 85% 0%, rgba(178, 226, 216, 0.55) 0%, rgba(178, 226, 216, 0) 55%),
+    radial-gradient(90% 55% at 0% 30%, rgba(214, 196, 246, 0.5) 0%, rgba(214, 196, 246, 0) 60%),
+    linear-gradient(168deg, #e7e1f8 0%, #e9e6f9 34%, #e6eefb 68%, #e2f2ee 100%);
+  --grid-line: rgba(94, 84, 160, 0.07);
+  --surface: #ffffff;
+  --surface-soft: #f6f4fc;
+  --text: #23222b;
+  --dim: #8a8698;
+  --border: #e7e3f2;
+  --accent: #ff7a1a;
+  --accent-deep: #f96d0d;
+  --accent-soft: #fff1e6;
+  --radius: 22px;
+  --card-tenancy: #efe8fb;
+  --card-instance: #e8eefc;
+  --card-task: #ece9fb;
+  --card-success: #e0f3ef;
+  --tick-tenancy: #ff8a1e;
+  --tick-instance: #22b07d;
+  --tick-task: #3b6fe0;
+  --tick-success: #ff5a1e;
+  --nav-bg: rgba(255, 255, 255, 0.92);
+  --shadow-card: 0 10px 28px rgba(93, 78, 168, 0.08);
+  --space-surface: var(--surface);
+  --space-surface-alt: var(--surface-soft);
+  --space-muted: var(--dim);
+  --space-border: var(--border);
+  --space-accent: var(--accent);
+}
+
+/* Dark palette: applied by the in-app toggle via data-theme="dark", or by
+   the OS preference before the app sets an explicit choice. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #17141f;
+  --bg-grad:
+    radial-gradient(120% 60% at 85% 0%, rgba(38, 92, 82, 0.5) 0%, rgba(38, 92, 82, 0) 55%),
+    radial-gradient(90% 55% at 0% 30%, rgba(74, 56, 140, 0.45) 0%, rgba(74, 56, 140, 0) 60%),
+    linear-gradient(168deg, #221c33 0%, #1d1930 40%, #182233 75%, #14231f 100%);
+  --grid-line: rgba(190, 180, 255, 0.06);
+  --surface: #262233;
+  --surface-soft: #2d2840;
+  --text: #f2f0fa;
+  --dim: #a49fc0;
+  --border: #3a3452;
+  --accent-soft: #3d2c1c;
+  --card-tenancy: #322a4d;
+  --card-instance: #27324e;
+  --card-task: #2d2a4a;
+  --card-success: #1f3a34;
+  --nav-bg: rgba(30, 26, 44, 0.94);
+  --shadow-card: 0 10px 28px rgba(0, 0, 0, 0.35);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #17141f;
+    --bg-grad:
+      radial-gradient(120% 60% at 85% 0%, rgba(38, 92, 82, 0.5) 0%, rgba(38, 92, 82, 0) 55%),
+      radial-gradient(90% 55% at 0% 30%, rgba(74, 56, 140, 0.45) 0%, rgba(74, 56, 140, 0) 60%),
+      linear-gradient(168deg, #221c33 0%, #1d1930 40%, #182233 75%, #14231f 100%);
+    --grid-line: rgba(190, 180, 255, 0.06);
+    --surface: #262233;
+    --surface-soft: #2d2840;
+    --text: #f2f0fa;
+    --dim: #a49fc0;
+    --border: #3a3452;
+    --accent-soft: #3d2c1c;
+    --card-tenancy: #322a4d;
+    --card-instance: #27324e;
+    --card-task: #2d2a4a;
+    --card-success: #1f3a34;
+    --nav-bg: rgba(30, 26, 44, 0.94);
+    --shadow-card: 0 10px 28px rgba(0, 0, 0, 0.35);
+  }
+}
+
+html {
+  background: var(--bg);
+}
+
+body {
+  font-family:
+    "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui,
+    -apple-system, "Segoe UI", sans-serif;
+  color: var(--text);
+}
+
+/* Pastel gradient + faint blueprint grid, like the reference screenshot. */
+.app-bg {
+  background-color: var(--bg);
+  background-image:
+    linear-gradient(var(--grid-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-line) 1px, transparent 1px),
+    var(--bg-grad);
+  background-size:
+    44px 44px,
+    44px 44px,
+    100% 100%;
+}
+
+/* Phone tap targets: at least 32px tall. */
+@layer base {
+  button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) {
+    min-height: 2rem;
+  }
+}

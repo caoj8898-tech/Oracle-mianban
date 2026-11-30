@@ -1,0 +1,13 @@
+# 一键启动独立抢机执行器：  docker compose up -d
+# 首次启动前先准备配置：    cp standalone/config.example.json standalone/config.json
+# 然后编辑 standalone/config.json 填入你自己的 OCI 凭据（该文件已被 .gitignore 排除）。
+services:
+  executor:
+    build: .
+    container_name: oracle-boot-executor
+    restart: unless-stopped
+    volumes:
+      # 配置 + 状态 + 日志都留在宿主机目录，重启不丢
+      - ./standalone:/app/data
+    environment:
+      EXECUTOR_CONFIG: /app/data/config.json

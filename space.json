@@ -1,0 +1,21 @@
+{
+  "entry": "client/dist/index.html",
+  "managedCronJobs": [
+    {
+      "action": "tickExecutor",
+      "args": {},
+      "every": "1m",
+      "id": "oracle-executor-tick",
+      "kind": "interval"
+    }
+  ],
+  "name": "Oracle 帐户实例管理",
+  "platformVersion": 31,
+  "runtime": "typescript",
+  "slug": "oracle-zhang-hu-shi-li-guan-li",
+  "targets": [
+    "mobile",
+    "desktop",
+    "widget"
+  ]
+}
