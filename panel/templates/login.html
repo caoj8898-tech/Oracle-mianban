@@ -16,7 +16,7 @@
     {% endwith %}
     <form method="post">
       <label>用户名</label>
-      <input name="username" value="admin" readonly>
+      <input name="username" value="{{ username }}" readonly>
       <label>密码</label>
       <input type="password" name="password" placeholder="面板登录密码" autofocus required>
       <button class="btn primary" type="submit">登录 →</button>

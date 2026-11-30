@@ -3,6 +3,9 @@
 # panel.conf 里留空即可，设置后自动写入）。
 port=5887
 
+# 面板登录用户名（不填默认 Boss J，可在面板「系统设置 → 登录账号」里改）
+# panel_username=Boss J
+
 # 面板登录密码的 SHA256（不填则首次打开面板时在网页上设置）
 # 生成一个：python3 -c "import hashlib; print(hashlib.sha256(b'你的密码').hexdigest())"
 # panel_password_sha256=

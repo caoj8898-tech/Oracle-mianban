@@ -137,6 +137,17 @@ def save_conf(conf):
         pass
 
 
+# 面板登录用户名：存在 panel.conf 的 panel_username 里，未设置时默认 "Boss J"
+# （老安装没有这个键，显示也自动变成 Boss J，不影响已设好的密码）。
+DEFAULT_PANEL_USERNAME = "Boss J"
+
+
+def panel_username(conf=None):
+    conf = conf if conf is not None else load_conf()
+    name = (conf.get("panel_username") or "").strip()
+    return name or DEFAULT_PANEL_USERNAME
+
+
 def load_config():
     try:
         with open(CONFIG_PATH, encoding="utf-8") as f:
@@ -319,7 +330,7 @@ def login():
             session["logged_in"] = True
             return redirect(url_for("dashboard"))
         flash("密码错误", "error")
-    return render_template("login.html")
+    return render_template("login.html", username=panel_username(conf))
 
 
 @app.route("/logout")
@@ -835,6 +846,19 @@ def logs():
 def settings():
     settings = load_settings()
     if request.method == "POST":
+        # 先校验登录账号：密码两项都留空 = 不改密码；只填一项或两次不一致 = 报错，什么都不保存
+        conf = load_conf()
+        new_name = (request.form.get("panelUsername") or "").strip()
+        new_name = new_name.replace("=", "").replace("\n", "").replace("\r", "").strip()[:32]
+        pw1 = request.form.get("newPassword", "")
+        pw2 = request.form.get("newPassword2", "")
+        change_password = bool(pw1 or pw2)
+        if change_password and len(pw1) < 8:
+            flash("新密码至少 8 位", "error")
+            return redirect(url_for("settings"))
+        if change_password and pw1 != pw2:
+            flash("两次输入的新密码不一致", "error")
+            return redirect(url_for("settings"))
         settings.update({
             "defaultRegion": request.form.get("defaultRegion", settings["defaultRegion"]),
             "defaultShape": request.form.get("defaultShape", settings["defaultShape"]),
@@ -843,10 +867,22 @@ def settings():
             "rotateAds": request.form.get("rotateAds") == "on",
         })
         save_settings(settings)
+        account_changed = False
+        if new_name and new_name != panel_username(conf):
+            conf["panel_username"] = new_name
+            account_changed = True
+        if change_password:
+            # 只存 SHA256，密码明文不记日志、不回传
+            conf["panel_password_sha256"] = hashlib.sha256(pw1.encode()).hexdigest()
+            account_changed = True
+        if account_changed:
+            save_conf(conf)
+            panel_log("info", "面板登录账号已更新")
         panel_log("info", "系统设置已保存")
         flash("设置已保存", "ok")
         return redirect(url_for("settings"))
-    return render_template("settings.html", settings=settings)
+    return render_template("settings.html", settings=settings,
+                           panel_username=panel_username())
 
 
 # ---------------------------------------------------------------- 后台自动同步（设置里可关）

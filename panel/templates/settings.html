@@ -12,6 +12,13 @@
     </div>
     <label class="switch"><input type="checkbox" name="autoSyncEnabled" {% if settings.autoSyncEnabled %}checked{% endif %} style="width:auto"> 自动同步实例状态（每分钟）</label>
     <label class="switch"><input type="checkbox" name="rotateAds" {% if settings.rotateAds %}checked{% endif %} style="width:auto"> 容量不足时自动换可用区重试</label>
+    <h2 style="margin-top:24px">登录账号</h2>
+    <p class="sub">用户名默认 Boss J；新密码两项都留空表示不修改密码。</p>
+    <div class="form-row">
+      <div><label>用户名</label><input name="panelUsername" value="{{ panel_username }}"></div>
+      <div><label>新密码（至少 8 位，留空不改）</label><input name="newPassword" type="password" autocomplete="new-password"></div>
+      <div><label>确认新密码</label><input name="newPassword2" type="password" autocomplete="new-password"></div>
+    </div>
     <p><button class="btn primary" type="submit">保存设置</button></p>
   </form>
 </div>
