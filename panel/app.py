@@ -22,6 +22,7 @@ Oracle-mianban 独立面板（Flask 版）——完全脱离 Muse 运行。
 import hashlib
 import json
 import os
+import re
 import secrets
 import shutil
 import subprocess
@@ -190,7 +191,52 @@ def load_logs(limit=200):
                     out.append({"time": "", "level": "info", "message": line})
     except OSError:
         pass
+    for e in out:
+        e["message"] = sanitize_log_message(e.get("message", ""))
     return out[-limit:][::-1]
+
+
+# 日志里绝不能出现凭据：面板和执行器共用同一个 logs.jsonl，显示/下载前
+# 一律脱敏（只改显示内容，不改磁盘上的原始日志文件）。
+_OCID_RE = re.compile(r"ocid1\.[a-z0-9._-]+", re.IGNORECASE)
+_PEM_RE = re.compile(
+    r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?-----END [A-Z ]*PRIVATE KEY-----",
+    re.DOTALL)
+_SECRET_KV_RE = re.compile(
+    r"(?i)(privateKeyPem|sshPassword|password)\s*[:=]\s*['\"]?[^'\",\s}]+['\"]?")
+
+
+def sanitize_log_message(msg):
+    if not isinstance(msg, str):
+        msg = str(msg)
+    msg = _PEM_RE.sub("[私钥已隐藏]", msg)
+    msg = _OCID_RE.sub("ocid1.…（已隐藏）", msg)
+    msg = _SECRET_KV_RE.sub(r"\1=***", msg)
+    return msg
+
+
+def load_once_log(limit=100):
+    """「立即抢一次」的执行器原始输出（executor-once.log），最新在前。"""
+    out = []
+    try:
+        with open(ONCE_LOG, encoding="utf-8", errors="replace") as f:
+            for line in f:
+                line = line.rstrip("\n")
+                if line.strip():
+                    out.append(sanitize_log_message(line))
+    except OSError:
+        pass
+    return out[-limit:][::-1]
+
+
+def filtered_logs(level="", query="", limit=200):
+    entries = load_logs(500)
+    if level:
+        entries = [e for e in entries if e.get("level") == level]
+    if query:
+        q = query.lower()
+        entries = [e for e in entries if q in str(e.get("message", "")).lower()]
+    return entries[:limit]
 
 
 def panel_log(level, message):
@@ -835,10 +881,36 @@ def logs():
         flash("日志已清空", "ok")
         return redirect(url_for("logs"))
     level = request.args.get("level", "")
-    entries = load_logs(500)
-    if level:
-        entries = [e for e in entries if e.get("level") == level]
-    return render_template("logs.html", logs=entries, level=level)
+    query = request.args.get("q", "")
+    entries = filtered_logs(level, query)
+    return render_template("logs.html", logs=entries, level=level, q=query,
+                           once_lines=load_once_log())
+
+
+@app.route("/logs/data")
+@login_required
+def logs_data():
+    """自动刷新用的 JSON：与页面同一份过滤逻辑，最新 200 条在前。"""
+    level = request.args.get("level", "")
+    query = request.args.get("q", "")
+    return jsonify({"logs": filtered_logs(level, query)})
+
+
+@app.route("/logs/download")
+@login_required
+def logs_download():
+    """下载日志（txt，与页面同序、同样脱敏过）。"""
+    level = request.args.get("level", "")
+    query = request.args.get("q", "")
+    lines = []
+    for e in filtered_logs(level, query, limit=1000):
+        lines.append(f"[{e.get('time', '')}] "
+                     f"{str(e.get('level', 'info')).upper()} {e.get('message', '')}")
+    body = "\n".join(lines) + ("\n" if lines else "")
+    resp = app.response_class(body, mimetype="text/plain; charset=utf-8")
+    resp.headers["Content-Disposition"] = (
+        "attachment; filename=oracle-mianban-logs.txt")
+    return resp
 
 
 @app.route("/settings", methods=["GET", "POST"])

@@ -2,21 +2,86 @@
 {% block title %}运维中心{% endblock %}
 {% block content %}
 <h1>运维中心</h1>
-<p class="sub">所有操作与每次创建结果都会自动记录在这里。</p>
+<p class="sub">所有操作与每次创建结果都会自动记录在这里（面板日志与抢机执行器共用同一份日志）。</p>
 <p>
-  <a class="btn {% if not level %}primary{% endif %}" href="{{ url_for('logs') }}">全部</a>
-  <a class="btn {% if level=='info' %}primary{% endif %}" href="{{ url_for('logs', level='info') }}">信息</a>
-  <a class="btn {% if level=='success' %}primary{% endif %}" href="{{ url_for('logs', level='success') }}">成功</a>
-  <a class="btn {% if level=='warn' %}primary{% endif %}" href="{{ url_for('logs', level='warn') }}">提醒</a>
-  <a class="btn {% if level=='error' %}primary{% endif %}" href="{{ url_for('logs', level='error') }}">错误</a>
+  <a class="btn {% if not level %}primary{% endif %}" href="{{ url_for('logs', q=q) }}">全部</a>
+  <a class="btn {% if level=='info' %}primary{% endif %}" href="{{ url_for('logs', level='info', q=q) }}">信息</a>
+  <a class="btn {% if level=='success' %}primary{% endif %}" href="{{ url_for('logs', level='success', q=q) }}">成功</a>
+  <a class="btn {% if level=='warn' %}primary{% endif %}" href="{{ url_for('logs', level='warn', q=q) }}">提醒</a>
+  <a class="btn {% if level=='error' %}primary{% endif %}" href="{{ url_for('logs', level='error', q=q) }}">错误</a>
+  <a class="btn" href="{{ url_for('logs_download', level=level, q=q) }}">下载日志</a>
   <form style="display:inline;float:right" method="post" onsubmit="return confirm('确定清空全部日志吗？')"><input type="hidden" name="action" value="clear"><button class="btn danger" type="submit">清空日志</button></form>
 </p>
+<form method="get" style="margin:10px 0">
+  <input type="hidden" name="level" value="{{ level }}">
+  <input type="search" name="q" value="{{ q }}" placeholder="关键词搜索日志内容…" style="width:min(420px,70%)">
+  <button class="btn primary" type="submit">搜索</button>
+  {% if q %}<a class="btn" href="{{ url_for('logs', level=level) }}">清除搜索</a>{% endif %}
+  <label style="float:right"><input type="checkbox" id="auto-refresh" checked> 自动刷新（10 秒）</label>
+  <button class="btn" type="button" id="refresh-btn" style="float:right;margin-right:8px">刷新</button>
+</form>
 <div class="card">
-{% if logs %}
+{% if not logs %}<p class="sub" id="no-logs">暂无日志。</p>{% endif %}
 <table>
-  <tr><th>时间</th><th>级别</th><th>内容</th></tr>
+  <thead><tr><th>时间</th><th>级别</th><th>内容</th></tr></thead>
+  <tbody id="log-rows">
   {% for e in logs %}<tr><td style="white-space:nowrap">{{ e.time }}</td><td><span class="tag {% if e.level=='error' %}err{% elif e.level=='warn' %}warn{% elif e.level=='success' %}ok{% else %}muted{% endif %}">{{ e.level }}</span></td><td>{{ e.message }}</td></tr>{% endfor %}
+  </tbody>
 </table>
-{% else %}<p class="sub">暂无日志。</p>{% endif %}
 </div>
+
+<div class="card" style="margin-top:16px">
+  <h2 style="margin-top:0">执行器单次运行输出</h2>
+  <p class="sub">「立即抢一次」时执行器的原始输出（executor-once.log，最新在前）。</p>
+  {% if once_lines %}<pre style="white-space:pre-wrap;word-break:break-word;margin:0">{% for line in once_lines %}{{ line }}
+{% endfor %}</pre>
+  {% else %}<p class="sub">暂无单次运行输出。</p>{% endif %}
+</div>
+
+<script>
+(function () {
+  var level = {{ level|tojson }};
+  var q = {{ q|tojson }};
+  var timer = null;
+  function tagClass(l) {
+    return l === 'error' ? 'err' : (l === 'warn' ? 'warn' : (l === 'success' ? 'ok' : 'muted'));
+  }
+  function refresh() {
+    var url = '/logs/data?level=' + encodeURIComponent(level) + '&q=' + encodeURIComponent(q);
+    fetch(url, {credentials: 'same-origin'}).then(function (r) { return r.json(); }).then(function (data) {
+      var tbody = document.getElementById('log-rows');
+      if (!tbody) return;
+      tbody.innerHTML = '';
+      var empty = document.getElementById('no-logs');
+      if (!data.logs.length) { if (empty) empty.style.display = ''; return; }
+      if (empty) empty.style.display = 'none';
+      data.logs.forEach(function (e) {
+        var tr = document.createElement('tr');
+        var tdTime = document.createElement('td');
+        tdTime.style.whiteSpace = 'nowrap';
+        tdTime.textContent = e.time || '';
+        var tdLevel = document.createElement('td');
+        var span = document.createElement('span');
+        span.className = 'tag ' + tagClass(e.level);
+        span.textContent = e.level;
+        tdLevel.appendChild(span);
+        var tdMsg = document.createElement('td');
+        tdMsg.textContent = e.message || '';
+        tr.appendChild(tdTime); tr.appendChild(tdLevel); tr.appendChild(tdMsg);
+        tbody.appendChild(tr);
+      });
+    }).catch(function () { /* 刷新失败时保持旧内容，下次再试 */ });
+  }
+  function schedule() {
+    if (timer) clearInterval(timer);
+    var box = document.getElementById('auto-refresh');
+    if (box && box.checked) timer = setInterval(refresh, 10000);
+  }
+  var box = document.getElementById('auto-refresh');
+  if (box) box.addEventListener('change', schedule);
+  var btn = document.getElementById('refresh-btn');
+  if (btn) btn.addEventListener('click', refresh);
+  schedule();
+})();
+</script>
 {% endblock %}
